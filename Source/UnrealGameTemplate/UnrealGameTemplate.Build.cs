@@ -25,7 +25,8 @@ public class UnrealGameTemplate : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"ApplicationCore"
+			"ApplicationCore",
+			"ChunkDownloader"
 		});
 	}
 }

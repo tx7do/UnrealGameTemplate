@@ -4,4 +4,4 @@
 
 #include "CoreMinimal.h"
 
-DECLARE_LOG_CATEGORY_EXTERN(LogGameTemplate, Log, All);
+UNREALGAMETEMPLATE_API DECLARE_LOG_CATEGORY_EXTERN(LogGameTemplate, Log, All);

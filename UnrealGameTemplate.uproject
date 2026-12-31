@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.9",
 	"Category": "GameTemplate",
-	"Description": "Unreal Engine 5.9 Game Engineering Template with modular subsystems, multi-slot atomic saves, localization, Slate UI, game registry, and GoWind UBA analytics.",
+	"Description": "Unreal Engine 5.9 Game Engineering Template with modular subsystems, multi-slot atomic saves, localization, Slate UI, game registry, ChunkDownloader, Editor tools, and GoWind UBA analytics.",
 	"Modules": [
 		{
 			"Name": "UnrealGameTemplate",
@@ -14,6 +14,11 @@
 				"Slate",
 				"SlateCore"
 			]
+		},
+		{
+			"Name": "UnrealGameTemplateEditor",
+			"Type": "Editor",
+			"LoadingPhase": "PostEngineInit"
 		}
 	],
 	"Plugins": [
@@ -23,6 +28,10 @@
 		},
 		{
 			"Name": "EnhancedInput",
+			"Enabled": true
+		},
+		{
+			"Name": "ChunkDownloader",
 			"Enabled": true
 		}
 	]

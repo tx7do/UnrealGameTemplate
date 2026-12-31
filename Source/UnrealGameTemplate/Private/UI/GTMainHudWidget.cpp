@@ -200,12 +200,33 @@ void SGTMainHudWidget::Construct(const FArguments& InArgs)
 						]
 						+ SHorizontalBox::Slot()
 						.AutoWidth()
+						.Padding(0.0f, 0.0f, 8.0f, 0.0f)
 						[
 							SNew(SButton)
 							.OnClicked(this, &SGTMainHudWidget::OnResetScoreClicked)
 							[
 								SNew(STextBlock)
 								.Text(FText::FromString(TEXT("Reset")))
+							]
+						]
+						+ SHorizontalBox::Slot()
+						.AutoWidth()
+						[
+							SNew(SButton)
+							.OnClicked_Lambda([this]()
+							{
+								if (UGTGameInstance* GI = GameInstancePtr.Get())
+								{
+									if (UGTGameFlowSubsystem* Flow = GI->GetSubsystem<UGTGameFlowSubsystem>())
+									{
+										Flow->RestartLevel();
+									}
+								}
+								return FReply::Handled();
+							})
+							[
+								SNew(STextBlock)
+								.Text(FText::FromString(TEXT("Restart")))
 							]
 						]
 					]
