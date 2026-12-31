@@ -1,53 +1,173 @@
-# UnrealGameTemplate（UE 5.9 游戏工程模板）
+# UnrealGameTemplate
 
-参考 `D:\UnityProject\UnityGameTemplate` 设计并原生适配 **Unreal Engine 5.9 C++** 的游戏工程模板，内置 **GoWind UBA Unreal SDK** 插件。
+**English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-拿到手就是一个可直接运行的框架：含默认主界面大厅、系统菜单、独立设置面板、调试 HUD、多档原子存档、音频、事件总线、对象池、暂停、多语言、清单热更/签名校验、自动化测试与 UBA 埋点。
+A production-ready **Unreal Engine 5.9 C++** game engineering template designed around clean `UGameInstanceSubsystem` architecture, pure-C++ Slate UI (zero binary `.uasset` dependencies), multi-slot atomic saves, localization, remote manifest hot-updates with HMAC-SHA1 verification, `ChunkDownloader` integration, an Editor tools menu, automated CI/smoke scripts, and the **GoWind UBA Unreal SDK**.
 
-> 容器模型：同一套代码既支持「单游戏」也支持「多游戏矩阵」，靠 `Content/Games/games.json` 的条目数切换。
+> **Container Model**: One codebase supports both **single-game** and **multi-game matrix** deployments. Switch modes simply by changing the number of enabled entries in `Content/Games/games.json` — zero C++ changes required.
 
-## 30 秒开始
+---
+
+## Table of Contents
+
+- [Quick Start](#quick-start)
+- [What's Included](#whats-included)
+- [Directory Structure](#directory-structure)
+- [Single-Game vs Multi-Game Mode](#single-game-vs-multi-game-mode)
+- [Launch Arguments & Controls](#launch-arguments--controls)
+- [Documentation](#documentation)
+- [Requirements](#requirements)
+- [License](#license)
+
+---
+
+## Quick Start
+
+### 1. Run the Full CI Pipeline (Build + Tests + Smoke Test)
 
 ```powershell
-# 1) 一键 CI（编译 + 13 项自动化测试 + 冒烟自检）
 .\tools\ci.ps1
-
-# 2) 直接启动独立窗口（带主界面/大厅 HUD，Esc 系统菜单，F1 调试 HUD）
-& "D:\Programs\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" `
-  "D:\GameCode\UnrealGameTemplate\UnrealGameTemplate.uproject" -game
-
-# 3) 新增一个子游戏条目
-python .\tools\new_game.py mygame "我的游戏" --name-en "My Game"
 ```
 
-## 能力总览
+This runs:
+1. `tools\build.ps1` — builds `UnrealGameTemplateEditor` (Win64 Development)
+2. `tools\test.ps1` — runs all **13 UE Automation Tests** under `GameTemplate.*`
+3. `tools\player_smoke.py` — launches headless `-game -smoke-test -NullRHI` and verifies exit code `0`
 
-| 能力 | 位置 |
-|------|------|
-| 游戏启动容器（`-smoke-test` / `-debug-hud`） | `Source/UnrealGameTemplate/Public/Core/GTGameInstance.h` |
-| 默认 GameMode / PlayerController（鼠标 + `Esc` / `F1`） | `Core/GTGameMode.h`、`Core/GTPlayerController.h` |
-| 游戏清单（单游戏/多游戏矩阵） | `Content/Games/games.json` + `Core/GTGameRegistry.h` |
-| 热更环境配置与远程清单更新管理 | `Core/GTUpdateManagerSubsystem.h` |
-| 清单 HMAC-SHA1 完整性签名校验 | `Common/GTRegistrySignature.h` |
-| 关卡切换 / 重开 / 返回大厅（自动挂加载遮罩） | `Core/GTGameFlowSubsystem.h` |
-| 多档存档（0..99 槽、原子写、`.bak` 恢复、版本迁移、可选 AES-256） | `Core/GTSaveSubsystem.h` |
-| 原子文件写与备份恢复 / 版本比较 / 加解密 / 格式化 | `Common/GTAtomicFile.h`、`GTVersionUtils.h`、`GTCryptoUtils.h`、`GTFormatUtil.h` |
-| BGM / SFX 音频（联动玩家设置） | `Core/GTAudioSubsystem.h` |
-| 暂停（含切后台自动暂停，回前台不自动恢复） | `Core/GTGamePauseSubsystem.h` |
-| 退出清场作用域（LIFO 清理回调 + Actor 销毁） | `Core/GTGameScopeSubsystem.h` |
-| 事件总线（`FName` 解耦，快照遍历安全） | `Core/GTEventBusSubsystem.h` |
-| Actor 对象池 | `Core/GTObjectPoolSubsystem.h` |
-| 全局玩家设置（跨槽共享、原子落盘） | `Common/GTPlayerSettingsSubsystem.h` |
-| 多语言（`zh-CN` / `en` 内置表 + 兜底） | `Common/GTLocalizationSubsystem.h` |
-| 纯 C++ Slate UI（零 `.uasset` 依赖） | `Public/UI/GTMainHudWidget.h`、`GTSystemMenuWidget.h`、`GTSettingsPanelWidget.h`、`GTDebugHudWidget.h`、`GTLoadingOverlayWidget.h` |
-| GoWind UBA 埋点插件 + 门面子系统 | `Plugins/Uba/` + `Common/GTAnalyticsSubsystem.h` |
-| 最小可玩示例（可随时删除） | `Core/GTSampleGameSubsystem.h` |
-| UE Automation 单元测试（13 项全绿） | `Private/Tests/GTCoreTests.cpp` |
-| 构建 / 测试 / 冒烟 / 部署 / 本地静态服 / 脚手架 | `tools/ci.ps1`、`build.ps1`、`test.ps1`、`player_smoke.py`、`deploy.py`、`serve_hotupdate.py`、`new_game.py` |
+### 2. Launch the Template Immediately (No Cooking Required)
 
-## 文档
+```powershell
+& "D:\Programs\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" `
+  "D:\GameCode\UnrealGameTemplate\UnrealGameTemplate.uproject" -game
+```
 
-- [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) — 编译、测试、运行与启动参数
-- [docs/GAME_DEV.md](docs/GAME_DEV.md) — 子系统用法与开发约定
-- [docs/HOTUPDATE_GUIDE.md](docs/HOTUPDATE_GUIDE.md) — 清单热更、环境切换与 HMAC-SHA1 签名校验
-- [docs/UBA_GUIDE.md](docs/UBA_GUIDE.md) — GoWind UBA 埋点配置与接入指南
+Out of the box you get:
+- Top bar with mode badge (`[Single]` / `[Matrix]`), save slot switcher (`Slot 0/1/2`), language switcher (`zh-CN` / `en`), Debug HUD toggle (`F1`), and System Menu (`Esc`).
+- Bottom-left Game Hall panel listing entries from `Content/Games/games.json`, plus a removable Sample Game card (`+1 Score`, `Reset`, `Restart`).
+- System Menu with **Resume**, **Settings Panel** (Music, SFX, Vibration, FPS `30/60/120`, Language, Clear Active Slot), and a **two-step Confirm Return to Hall** dialog.
+
+### 3. Add a New Game Entry
+
+```powershell
+python .\tools\new_game.py racing "极速赛车" --name-en "Speed Racing"
+```
+
+This appends the entry to `Content/Games/games.json` with the next `chunkId` and creates `Content/Games/racing/{Maps,Blueprints,Audio,UI}`.
+
+### 4. Package a Standalone Windows `.exe`
+
+```powershell
+.\tools\package.ps1
+python .\tools\player_smoke.py --exe .\Build\Windows\UnrealGameTemplate.exe
+```
+
+---
+
+## What's Included
+
+| Category | Capability | Key Files |
+|---|---|---|
+| **Bootstrap** | GameInstance container (`-smoke-test`, `-debug-hud`), `GameMode`, `PlayerController` (`Esc`/`F1`) | `Core/GTGameInstance.h`, `GTGameMode.h`, `GTPlayerController.h` |
+| **Game Registry** | JSON manifest parser (`games.json`), single/matrix mode detection, duplicate-ID validation | `Content/Games/games.json`, `Core/GTGameRegistry.h` |
+| **Flow & Loading** | Level transitions, restart, return-to-hall, automatic loading overlay | `Core/GTGameFlowSubsystem.h` |
+| **Save System** | Multi-slot (`0..99`), atomic `.tmp`→`.bak` replace, backup recovery, versioned migration, optional AES-256 | `Core/GTSaveSubsystem.h`, `Common/GTAtomicFile.h`, `Common/GTCryptoUtils.h` |
+| **Player Settings** | Music, SFX, Vibration, Target FPS (`30–240`), Language — shared across save slots | `Common/GTPlayerSettingsSubsystem.h` |
+| **Localization** | Lightweight table + fallback (`current` → `zh-CN` → `key`), built-in `zh-CN` & `en` UI strings | `Common/GTLocalizationSubsystem.h` |
+| **Core Utilities** | SemVer parsing/comparison, MD5/SHA-1/AES-256, byte/duration formatting | `Common/GTVersionUtils.h`, `GTCryptoUtils.h`, `GTFormatUtil.h` |
+| **Gameplay Helpers** | Decoupled `FName` EventBus (snapshot-safe), Pause (auto-pause on background), LIFO GameScope cleanup, Actor ObjectPool, Audio (linked to settings) | `Core/GTEventBusSubsystem.h`, `GTGamePauseSubsystem.h`, `GTGameScopeSubsystem.h`, `GTObjectPoolSubsystem.h`, `GTAudioSubsystem.h` |
+| **Hot-Update & Integrity** | `dev`/`test`/`prod` environments, HTTP `games.json` fetch, RFC 2104 HMAC-SHA1 signature check, `minAppVersion` gate, atomic cache & bundled fallback | `Core/GTUpdateManagerSubsystem.h`, `Common/GTRegistrySignature.h` |
+| **Chunk Delivery** | `ChunkDownloader` plugin wrapper for per-game chunk download & mount | `Core/GTChunkUpdateSubsystem.h` |
+| **Analytics (UBA)** | Vendored GoWind UBA Unreal SDK plugin + optional config facade (no-op when disabled) | `Plugins/Uba/`, `Common/GTAnalyticsSubsystem.h` |
+| **Pure-C++ Slate UI** | Main HUD / Game Hall, System Menu, Settings Panel, Debug HUD, Loading Overlay | `Public/UI/GTMainHudWidget.h`, `GTSystemMenuWidget.h`, `GTSettingsPanelWidget.h`, `GTDebugHudWidget.h`, `GTLoadingOverlayWidget.h` |
+| **Editor Tools** | `GameTemplate` main menu: Diagnostics, Clear HotUpdate Cache, Clear Save Slot 0, Open `Saved/` | `Source/UnrealGameTemplateEditor/` |
+| **Sample (Removable)** | Minimal score/save/EventBus/UBA example | `Core/GTSampleGameSubsystem.h` |
+| **Tests & Tooling** | 13 UE Automation Tests, CI, build, test, package, smoke, deploy, local HTTP server, game scaffold | `Private/Tests/GTCoreTests.cpp`, `tools/*` |
+
+---
+
+## Directory Structure
+
+```text
+UnrealGameTemplate/
+├── UnrealGameTemplate.uproject
+├── Config/
+│   ├── DefaultEngine.ini              # Default GameInstance & GameMode
+│   ├── DefaultGame.ini                # Project version, UBA & HotUpdate settings
+│   ├── DefaultEditor.ini
+│   └── DefaultInput.ini
+├── Content/
+│   └── Games/
+│       └── games.json                 # Single-game / multi-game manifest
+├── Plugins/
+│   └── Uba/                           # Vendored GoWind UBA Unreal SDK (UE 5.9 ready)
+│       ├── Uba.uplugin
+│       ├── core/                      # Pure C++17 core
+│       └── Source/Uba/                # UE module wrapper & UUbaSubsystem
+├── Source/
+│   ├── UnrealGameTemplate.Target.cs
+│   ├── UnrealGameTemplateEditor.Target.cs
+│   ├── UnrealGameTemplate/
+│   │   ├── Public/{Common,Core,UI}/
+│   │   └── Private/{Common,Core,UI,Tests}/
+│   └── UnrealGameTemplateEditor/      # Editor-only menu & diagnostics module
+├── tools/
+│   ├── ci.ps1                         # Build + Tests + Smoke test
+│   ├── build.ps1                      # UBT build wrapper
+│   ├── test.ps1                       # UE Automation test runner
+│   ├── package.ps1                    # RunUAT BuildCookRun packager
+│   ├── player_smoke.py                # Headless smoke test (editor -game or --exe)
+│   ├── deploy.py                      # Stage games.json (+ HMAC-SHA1 .sig) to ServerData/
+│   ├── serve_hotupdate.py             # Local static HTTP server (127.0.0.1:8080)
+│   └── new_game.py                    # Scaffold a new game entry
+└── docs/
+    ├── GETTING_STARTED.md             # Full setup, run, packaging & troubleshooting guide
+    ├── GAME_DEV.md                    # Subsystem API cookbook & conventions
+    ├── HOTUPDATE_GUIDE.md             # Manifest hot-update, HMAC signing & ChunkDownloader
+    └── UBA_GUIDE.md                   # GoWind UBA SDK setup & usage
+```
+
+---
+
+## Single-Game vs Multi-Game Mode
+
+| Mode | Enabled entries in `games.json` | HUD Badge |
+|---|---|---|
+| Single-Game | `<= 1` | `[Single]` |
+| Multi-Game Matrix | `> 1` | `[Matrix]` |
+
+Start with one entry (`main`). Adding a second entry via `tools/new_game.py` automatically switches the template to matrix mode.
+
+---
+
+## Launch Arguments & Controls
+
+| Argument / Key | Effect |
+|---|---|
+| `-game` | Run standalone window directly via `UnrealEditor.exe` (no cook needed) |
+| `-debug-hud` | Show the non-blocking FPS / Memory / Active Game overlay on startup |
+| `-smoke-test` | Validate `games.json` after engine start and exit (`0` = pass, `1` = fail) |
+| `Esc` | Toggle System Menu (pauses/resumes the game) |
+| `F1` | Toggle Debug HUD overlay |
+
+---
+
+## Documentation
+
+- [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) — Environment setup, building, testing, packaging, adding games, and troubleshooting
+- [docs/GAME_DEV.md](docs/GAME_DEV.md) — Complete C++ usage guide for every subsystem, `games.json` schema, and UI/cleanup conventions
+- [docs/HOTUPDATE_GUIDE.md](docs/HOTUPDATE_GUIDE.md) — Remote manifest updates, HMAC-SHA1 verification, local server simulation, and `ChunkDownloader`
+- [docs/UBA_GUIDE.md](docs/UBA_GUIDE.md) — GoWind UBA Unreal SDK configuration, API examples, and UE 5.9 integration notes
+
+---
+
+## Requirements
+
+- **Unreal Engine 5.9** (default path in scripts: `D:\Programs\Epic Games\UE_5.9`; override with `-EngineRoot` / `--engine`)
+- **Visual Studio 2022 / 2026** with C++ game development workload (MSVC)
+- **Python 3** (required only for `tools/new_game.py`, `tools/deploy.py`, `tools/serve_hotupdate.py`, and `tools/player_smoke.py`)
+
+---
+
+## License
+
+See repository license terms or adapt freely for your Unreal Engine 5.9 projects.

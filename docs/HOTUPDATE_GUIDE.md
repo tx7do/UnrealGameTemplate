@@ -1,8 +1,12 @@
-# 清单热更与签名校验指南
+# Hot-Update, Manifest Signing & ChunkDownloader Guide
 
-本模板通过 `UGTUpdateManagerSubsystem` 与 `FGTRegistrySignature` 提供轻量级的远程清单拉取、完整性校验、版本门禁和原子缓存回退能力。
+**UnrealGameTemplate** provides two complementary update mechanisms:
+1. **Remote `games.json` manifest management** (`UGTUpdateManagerSubsystem` + `FGTRegistrySignature`) — lightweight, atomic, with HMAC-SHA1 verification and `minAppVersion` gating.
+2. **Per-game Pak/Chunk delivery** (`UGTChunkUpdateSubsystem`) — wraps UE 5.9's built-in `ChunkDownloader` plugin for on-demand chunk download and mounting.
 
-## 配置（`Config/DefaultGame.ini`）
+---
+
+## 1. Configuration (`Config/DefaultGame.ini`)
 
 ```ini
 [/Script/UnrealGameTemplate.GTHotUpdateSettings]
@@ -15,19 +19,72 @@ SignatureSecret=
 RequestTimeoutSeconds=10.0
 ```
 
-- `SignatureSecret` 留空时跳过签名校验；填入密钥后会使用 RFC 2104 HMAC-SHA1（常量时间比较）校验响应头 `X-Manifest-Signature`。
+| Field | Description |
+|---|---|
+| `Environment` | Active endpoint: `dev`, `test`, or `prod`. Switchable at runtime via `SetEnvironment()`. |
+| `ManifestPath` | Relative URL appended to the active server URL. |
+| `SignatureSecret` | If empty, signature checks are skipped. If set, `X-Manifest-Signature` is verified with RFC 2104 HMAC-SHA1 (constant-time compare). |
+| `RequestTimeoutSeconds` | HTTP GET timeout in seconds. |
 
-## 本地演练
+> **Security**: Do not commit production `SignatureSecret` values to source control. Inject them via local override configs or CI secrets.
+
+---
+
+## 2. Local Testing Workflow
 
 ```powershell
-# 1) 部署清单到 ServerData/（可选 --secret 生成 games.json.sig）
+# 1) Stage Content/Games/games.json into ServerData/ (with optional HMAC-SHA1 .sig file)
 python .\tools\deploy.py --secret my-dev-secret
 
-# 2) 启动本地静态 HTTP 服务（默认 http://127.0.0.1:8080）
+# 2) Start the local static HTTP server on http://127.0.0.1:8080
 python .\tools\serve_hotupdate.py
 ```
 
-## 运行时回退顺序
+In C++:
 
-1. `Saved/HotUpdate/games.json`（原子写入的热更缓存，主文件损坏时自动尝试 `.bak` 恢复）
-2. `Content/Games/games.json`（工程内置兜底清单）
+```cpp
+if (UGTUpdateManagerSubsystem* Update = GetGameInstance()->GetSubsystem<UGTUpdateManagerSubsystem>())
+{
+    Update->OnManifestUpdated.AddDynamic(this, &UMyClass::HandleManifestUpdated);
+    Update->OnUpdateError.AddDynamic(this, &UMyClass::HandleUpdateError);
+    Update->FetchRemoteManifest();
+}
+```
+
+---
+
+## 3. Manifest Resolution & Fallback Order
+
+On startup, `UGTGameInstance::Init()` calls `LoadCachedOrBundledManifest()`:
+
+1. `Saved/HotUpdate/games.json` — validated cached manifest (atomic write with `.bak` recovery if primary is corrupted).
+2. `Content/Games/games.json` — bundled fallback inside the project.
+
+If a remote manifest fails signature verification, JSON parsing, duplicate-ID validation, or the `minAppVersion` SemVer gate, it is **rejected without touching the existing cache**.
+
+---
+
+## 4. Per-Game Chunks (`UGTChunkUpdateSubsystem`)
+
+Entries in `games.json` with `chunkId > 0` can be downloaded and mounted on demand:
+
+```cpp
+if (UGTChunkUpdateSubsystem* Chunks = GetGameInstance()->GetSubsystem<UGTChunkUpdateSubsystem>())
+{
+    if (Chunks->InitializeDownloader(TEXT("Windows"), TEXT("1.0.0")))
+    {
+        Chunks->UpdateBuildManifest(TEXT("1.0.0"));
+        Chunks->MountChunk(Entry.ChunkId); // Chunk 0 succeeds immediately (bundled)
+    }
+}
+```
+
+Use `Chunks->GetLoadingProgress()` to drive `SGTLoadingOverlayWidget` (returns `0.0` to `1.0`).
+
+---
+
+## 5. Cache Cleanup
+
+- In the Editor: **`GameTemplate -> Clear HotUpdate Cache`**.
+- In C++: `Update->ClearHotUpdateCache()`.
+- On disk: delete `Saved/HotUpdate/`.

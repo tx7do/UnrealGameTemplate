@@ -1,29 +1,40 @@
-# GoWind UBA 埋点接入指南
+# GoWind UBA Unreal SDK Guide
 
-本模板已从 `D:\GoProject\go-wind-uba\sdk\unreal\uba` 集成 GoWind UBA Unreal SDK 到 `Plugins/Uba/`。
+This template vendors the **GoWind UBA** Unreal Engine SDK inside `Plugins/Uba/` (sourced from `D:\GoProject\go-wind-uba\sdk\unreal\uba`) and wraps it with `UGTAnalyticsSubsystem`.
 
-## 目录结构
+---
 
-```
+## 1. Directory Layout
+
+```text
 Plugins/Uba/
 ├── Uba.uplugin
-├── core/                      # 纯 C++17 核心层（零 UE 依赖）
+├── core/                      # Pure C++17 core (zero UE dependencies)
 │   ├── uba_core.h
 │   ├── uba_core.cpp
-│   └── uba_core_test.cpp      # 未纳入 UE 编译，仅作独立核心层测试参考
+│   └── uba_core_test.cpp      # Standalone g++ test (excluded from UE build)
 └── Source/Uba/
-    ├── Uba.Build.cs           # 已开启 bEnableExceptions = true
-    ├── Public/UbaSubsystem.h
+    ├── Uba.Build.cs           # bEnableExceptions = true, links HTTP & Json
+    ├── Public/UbaSubsystem.h  # UEngineSubsystem facade (BlueprintCallable)
     └── Private/
-        ├── UbaCoreUnity.cpp   # 编译 core/uba_core.cpp
-        └── UbaSubsystem.cpp   # FHttpModule 桥接（已修复为 CreateRequest()）
+        ├── UbaCoreUnity.cpp   # Compiles core/uba_core.cpp inside the UE module
+        ├── UbaModule.cpp      # IMPLEMENT_MODULE(FDefaultModuleImpl, Uba)
+        └── UbaSubsystem.cpp   # FHttpModule transport + Saved/Uba/device_id.txt
 ```
 
-## 开启埋点
+### UE 5.9 Compatibility Fixes Applied (also synced upstream)
 
-模板默认 **关闭** UBA 上报（未配置时 `UGTAnalyticsSubsystem` 全部调用自动降级为 no-op）。
+1. `Uba.uplugin` — removed invalid `"Engine"` plugin dependency; set `"Installed": false`.
+2. `Uba.Build.cs` — enabled `bEnableExceptions = true` (`uba_core.cpp` throws `std::invalid_argument`) and replaced non-standard `PrivateSourceFiles` with `Private/UbaCoreUnity.cpp`.
+3. `UbaSubsystem.cpp` — updated `Http.CreateHttpRequest()` to `Http.CreateRequest()`.
+4. `UbaSubsystem.h/.cpp` — moved `FUbaClientHolder` out of the anonymous namespace and switched to `TSharedPtr` with explicit constructor/destructor for UE `FVTableHelper` compatibility.
+5. `UbaModule.cpp` — added missing `IMPLEMENT_MODULE(FDefaultModuleImpl, Uba)`.
 
-在 `Config/DefaultGame.ini` 中配置（建议将真实密钥放到不入库的本地覆盖配置中）：
+---
+
+## 2. Enable Analytics (`Config/DefaultGame.ini`)
+
+Analytics is **disabled by default** — all calls on `UGTAnalyticsSubsystem` are safe no-ops when unconfigured.
 
 ```ini
 [/Script/UnrealGameTemplate.GTUbaSettings]
@@ -35,18 +46,45 @@ Channel=dev
 bDebug=true
 ```
 
-## 调用示例
+---
+
+## 3. Usage Examples (C++)
 
 ```cpp
 if (UGTAnalyticsSubsystem* Analytics = GetGameInstance()->GetSubsystem<UGTAnalyticsSubsystem>())
 {
+    Analytics->Identify(10001);
+
     TMap<FString, FString> Props;
     Props.Add(TEXT("stage"), TEXT("1-1"));
     Analytics->Track(TEXT("level_pass"), Props, TEXT("gameplay"), 100, 1);
+
+    TMap<FString, FString> Evidence;
+    Evidence.Add(TEXT("reason"), TEXT("speed_hack_detected"));
+    Analytics->TrackRisk(TEXT("anti_cheat"), TEXT("cheat"), TEXT("HIGH"), 90.0f, TEXT("Abnormal speed"), Evidence);
+
+    // Clear user binding on logout
+    Analytics->ResetUser();
 }
 ```
 
-## 同步注意点
+In Blueprints, use either the **GameTemplate | Analytics** nodes (`UGTAnalyticsSubsystem`) or the **Uba** nodes (`UUbaSubsystem`).
 
-- `UUbaSubsystem::Flush()` 为同步语义，请勿在游戏线程高频调用。
-- 建议仅在关卡切换、返回大厅、退后台或退出时触发 `Flush()`（`UGTGameFlowSubsystem::ReturnToHall()` 与 `UGTAnalyticsSubsystem::Deinitialize()` 已自动处理）。
+---
+
+## 4. Threading & Flush Guidelines
+
+- `Track()` / `TrackRisk()` are thread-safe and enqueue events into memory for batched upload.
+- `Flush()` is **synchronous** (matches the other GoWind UBA SDKs) — do **not** call it frequently on the game thread.
+- Prefer flushing only on level transitions, `ReturnToHall()`, backgrounding, or shutdown (`UGTGameFlowSubsystem::ReturnToHall()` and `UGTAnalyticsSubsystem::Deinitialize()` handle this automatically).
+
+---
+
+## 5. Standalone Core Unit Test
+
+The pure C++17 core can be tested independently without Unreal Engine:
+
+```bash
+cd Plugins/Uba
+g++ -std=c++17 -Icore core/uba_core.cpp core/uba_core_test.cpp -o uba_tests && ./uba_tests
+```
