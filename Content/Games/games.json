@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "minAppVersion": "1.0.0",
+  "games": [
+    {
+      "id": "main",
+      "name": "主游戏",
+      "nameEn": "Main Game",
+      "version": "1.0.0",
+      "entryMap": "/Engine/Maps/Templates/OpenWorld",
+      "description": "默认单游戏入口；新增条目后自动切换为多游戏大厅模式。",
+      "chunkId": 0,
+      "enabled": true
+    }
+  ]
+}

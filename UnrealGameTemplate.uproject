@@ -1,0 +1,29 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "GameTemplate",
+	"Description": "Unreal Engine 5.9 Game Engineering Template with modular subsystems, multi-slot atomic saves, localization, Slate UI, game registry, and GoWind UBA analytics.",
+	"Modules": [
+		{
+			"Name": "UnrealGameTemplate",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"Slate",
+				"SlateCore"
+			]
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "Uba",
+			"Enabled": true
+		},
+		{
+			"Name": "EnhancedInput",
+			"Enabled": true
+		}
+	]
+}
