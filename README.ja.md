@@ -36,8 +36,8 @@
 ### 2. クックなしでそのまま起動
 
 ```powershell
-& "D:\Programs\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" `
-  "D:\GameCode\UnrealGameTemplate\UnrealGameTemplate.uproject" -game
+& "<UE_5.9_ROOT>\Engine\Binaries\Win64\UnrealEditor.exe" `
+  "$PWD\UnrealGameTemplate.uproject" -game
 ```
 
 起動するとすぐに利用できます：
@@ -161,6 +161,6 @@ UnrealGameTemplate/
 
 ## 動作要件
 
-- **Unreal Engine 5.9**（デフォルトパス `D:\Programs\Epic Games\UE_5.9`、`-EngineRoot` / `--engine` で変更可）
+- **Unreal Engine 5.9**（環境変数 `UE_ROOT` または `-EngineRoot` / `--engine` で指定、デフォルト `C:\Program Files\Epic Games\UE_5.9`）
 - **Visual Studio 2022 / 2026**（MSVC C++ ゲーム開発ワークロード）
 - **Python 3**（`tools/new_game.py`、`deploy.py`、`serve_hotupdate.py`、`player_smoke.py` で使用）

@@ -37,8 +37,8 @@ This runs:
 ### 2. Launch the Template Immediately (No Cooking Required)
 
 ```powershell
-& "D:\Programs\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" `
-  "D:\GameCode\UnrealGameTemplate\UnrealGameTemplate.uproject" -game
+& "<UE_5.9_ROOT>\Engine\Binaries\Win64\UnrealEditor.exe" `
+  "$PWD\UnrealGameTemplate.uproject" -game
 ```
 
 Out of the box you get:
@@ -162,7 +162,7 @@ Start with one entry (`main`). Adding a second entry via `tools/new_game.py` aut
 
 ## Requirements
 
-- **Unreal Engine 5.9** (default path in scripts: `D:\Programs\Epic Games\UE_5.9`; override with `-EngineRoot` / `--engine`)
+- **Unreal Engine 5.9** (set `UE_ROOT` env var or pass `-EngineRoot` / `--engine`; defaults to `C:\Program Files\Epic Games\UE_5.9`)
 - **Visual Studio 2022 / 2026** with C++ game development workload (MSVC)
 - **Python 3** (required only for `tools/new_game.py`, `tools/deploy.py`, `tools/serve_hotupdate.py`, and `tools/player_smoke.py`)
 

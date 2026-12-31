@@ -1,5 +1,5 @@
 param(
-    [string]$EngineRoot = "D:\Programs\Epic Games\UE_5.9",
+    [string]$EngineRoot = $(if ($env:UE_ROOT) { $env:UE_ROOT } else { "C:\Program Files\Epic Games\UE_5.9" }),
     [string]$Target = "UnrealGameTemplateEditor",
     [string]$Platform = "Win64",
     [string]$Configuration = "Development"

@@ -8,7 +8,7 @@ This guide walks you through setting up, building, testing, running, packaging, 
 
 | Requirement | Notes |
 |---|---|
-| **Unreal Engine 5.9** | Default path assumed by scripts: `D:\Programs\Epic Games\UE_5.9`. Override with `-EngineRoot` (PowerShell) or `--engine` (Python). |
+| **Unreal Engine 5.9** | Set the `UE_ROOT` environment variable, or override with `-EngineRoot` (PowerShell) / `--engine` (Python). Defaults to `C:\Program Files\Epic Games\UE_5.9`. |
 | **Visual Studio 2022 / 2026** | Install the *Game development with C++* workload (MSVC + Windows 10/11 SDK). |
 | **Python 3.9+** | Optional, used only by `tools/new_game.py`, `tools/deploy.py`, `tools/serve_hotupdate.py`, and `tools/player_smoke.py`. |
 
@@ -48,8 +48,8 @@ If Unreal Engine is installed in a different folder:
 ### Option A: Standalone Window (Fastest, No Cooking Required)
 
 ```powershell
-& "D:\Programs\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" `
-  "D:\GameCode\UnrealGameTemplate\UnrealGameTemplate.uproject" -game
+& "<UE_5.9_ROOT>\Engine\Binaries\Win64\UnrealEditor.exe" `
+  "$PWD\UnrealGameTemplate.uproject" -game
 ```
 
 Optional launch flags:

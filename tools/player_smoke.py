@@ -6,13 +6,14 @@
   2) 打包产物（传 --exe Build/Windows/UnrealGameTemplate.exe）：直接启动打包后的独立 exe 做 -smoke-test
 """
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 UPROJECT = ROOT / "UnrealGameTemplate.uproject"
-DEFAULT_ENGINE = Path(r"D:\Programs\Epic Games\UE_5.9")
+DEFAULT_ENGINE = Path(os.environ.get("UE_ROOT", r"C:\Program Files\Epic Games\UE_5.9"))
 
 
 def main() -> int:

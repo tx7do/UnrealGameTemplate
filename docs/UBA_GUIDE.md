@@ -1,6 +1,6 @@
 # GoWind UBA Unreal SDK Guide
 
-This template vendors the **GoWind UBA** Unreal Engine SDK inside `Plugins/Uba/` (sourced from `D:\GoProject\go-wind-uba\sdk\unreal\uba`) and wraps it with `UGTAnalyticsSubsystem`.
+This template vendors the **GoWind UBA** Unreal Engine SDK inside `Plugins/Uba/` (sourced from `go-wind-uba/sdk/unreal/uba`) and wraps it with `UGTAnalyticsSubsystem`.
 
 ---
 

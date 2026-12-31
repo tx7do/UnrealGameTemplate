@@ -36,8 +36,8 @@ CI 会依次执行：
 ### 2. 直接启动预览（无需 Cook）
 
 ```powershell
-& "D:\Programs\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" `
-  "D:\GameCode\UnrealGameTemplate\UnrealGameTemplate.uproject" -game
+& "<UE_5.9_ROOT>\Engine\Binaries\Win64\UnrealEditor.exe" `
+  "$PWD\UnrealGameTemplate.uproject" -game
 ```
 
 启动后立即可见：
@@ -159,6 +159,6 @@ UnrealGameTemplate/
 
 ## 环境要求
 
-- **Unreal Engine 5.9**（脚本默认路径 `D:\Programs\Epic Games\UE_5.9`，可通过 `-EngineRoot` / `--engine` 覆盖）
+- **Unreal Engine 5.9**（可设置环境变量 `UE_ROOT` 或传入 `-EngineRoot` / `--engine`，默认为 `C:\Program Files\Epic Games\UE_5.9`）
 - **Visual Studio 2022 / 2026**（含 MSVC C++ 游戏开发工作负载）
 - **Python 3**（仅 `tools/new_game.py`、`deploy.py`、`serve_hotupdate.py`、`player_smoke.py` 需要）
