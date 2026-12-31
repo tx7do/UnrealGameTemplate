@@ -15,7 +15,11 @@ class UNREALGAMETEMPLATE_API UGTGameInstance : public UGameInstance
 
 public:
 	virtual void Init() override;
+	virtual void OnStart() override;
 	virtual void Shutdown() override;
+
+	UFUNCTION(BlueprintCallable, Category = "GameTemplate|Bootstrap")
+	void EnsureMainHud();
 
 	UFUNCTION(BlueprintPure, Category = "GameTemplate|Bootstrap")
 	const FGTGameRegistry& GetGameRegistry() const { return Registry; }
@@ -32,6 +36,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "GameTemplate|Bootstrap")
 	void ToggleDebugHud();
 
+	UFUNCTION(BlueprintCallable, Category = "GameTemplate|Bootstrap")
+	void ShowLoadingOverlay(const FString& StatusText, float Progress = 0.0f);
+
+	UFUNCTION(BlueprintCallable, Category = "GameTemplate|Bootstrap")
+	void HideLoadingOverlay();
+
 private:
 	void RunSmokeTestCheck();
 
@@ -39,6 +49,7 @@ private:
 	bool bSmokeTestMode = false;
 	bool bDebugHudEnabled = false;
 
+	TSharedPtr<class SGTMainHudWidget> MainHudWidget;
 	TSharedPtr<class SGTSystemMenuWidget> SystemMenuWidget;
 	TSharedPtr<class SGTDebugHudWidget> DebugHudWidget;
 	TSharedPtr<class SGTLoadingOverlayWidget> LoadingOverlayWidget;

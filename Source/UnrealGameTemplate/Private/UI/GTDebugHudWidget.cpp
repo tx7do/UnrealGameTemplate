@@ -5,24 +5,33 @@
 #include "Core/GTGameFlowSubsystem.h"
 #include "Core/GTGameInstance.h"
 #include "HAL/PlatformMemory.h"
+#include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
 void SGTDebugHudWidget::Construct(const FArguments& InArgs)
 {
 	GameInstancePtr = InArgs._GameInstance;
+	SetVisibility(EVisibility::HitTestInvisible);
 
 	ChildSlot
 	[
-		SNew(SBorder)
-		.Padding(FMargin(8.0f, 6.0f))
+		SNew(SOverlay)
+		+ SOverlay::Slot()
 		.HAlign(HAlign_Left)
 		.VAlign(VAlign_Top)
-		.BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.55f))
+		.Padding(16.0f, 56.0f, 0.0f, 0.0f)
 		[
-			SNew(STextBlock)
-			.Text(this, &SGTDebugHudWidget::GetHudText)
-			.ColorAndOpacity(FLinearColor(0.85f, 1.0f, 0.85f, 1.0f))
+			SNew(SBorder)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.Padding(FMargin(10.0f, 6.0f))
+			.BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.78f))
+			[
+				SNew(STextBlock)
+				.Text(this, &SGTDebugHudWidget::GetHudText)
+				.ColorAndOpacity(FLinearColor(0.85f, 1.0f, 0.85f, 1.0f))
+			]
 		]
 	];
 }

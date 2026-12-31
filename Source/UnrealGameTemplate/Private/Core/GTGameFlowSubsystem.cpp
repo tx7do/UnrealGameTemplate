@@ -3,6 +3,7 @@
 #include "Core/GTGameFlowSubsystem.h"
 #include "Common/GTAnalyticsSubsystem.h"
 #include "Core/GTEventBusSubsystem.h"
+#include "Core/GTGameInstance.h"
 #include "Core/GTGamePauseSubsystem.h"
 #include "Core/GTGameScopeSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -58,9 +59,19 @@ void UGTGameFlowSubsystem::LoadLevel(const FString& MapPath)
 	CurrentMap = MapPath;
 	OnLevelTransition.Broadcast(MapPath);
 
+	if (UGTGameInstance* GI = Cast<UGTGameInstance>(GetGameInstance()))
+	{
+		GI->ShowLoadingOverlay(FString::Printf(TEXT("Loading %s..."), *MapPath), 0.5f);
+	}
+
 	if (UWorld* World = GetWorld())
 	{
 		UGameplayStatics::OpenLevel(World, FName(*MapPath));
+	}
+
+	if (UGTGameInstance* GI = Cast<UGTGameInstance>(GetGameInstance()))
+	{
+		GI->HideLoadingOverlay();
 	}
 }
 

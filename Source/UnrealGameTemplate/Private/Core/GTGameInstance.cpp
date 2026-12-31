@@ -6,12 +6,14 @@
 #include "Common/GTPlayerSettingsSubsystem.h"
 #include "Core/GTGameFlowSubsystem.h"
 #include "Core/GTGamePauseSubsystem.h"
+#include "Core/GTUpdateManagerSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "UI/GTDebugHudWidget.h"
 #include "UI/GTLoadingOverlayWidget.h"
+#include "UI/GTMainHudWidget.h"
 #include "UI/GTSystemMenuWidget.h"
 #include "UnrealGameTemplate.h"
 
@@ -24,10 +26,21 @@ void UGTGameInstance::Init()
 	bDebugHudEnabled = FParse::Param(CmdLine, TEXT("debug-hud"));
 
 	FString Error;
-	if (FGTGameRegistry::LoadFromContent(Registry, Error))
+	FString Source = TEXT("bundled");
+	bool bLoaded = false;
+	if (UGTUpdateManagerSubsystem* UpdateMgr = GetSubsystem<UGTUpdateManagerSubsystem>())
 	{
-		UE_LOG(LogGameTemplate, Log, TEXT("[Bootstrap] Loaded games.json: %d games (singleMode=%d)"),
-			Registry.Games.Num(), Registry.IsSingleGameMode() ? 1 : 0);
+		bLoaded = UpdateMgr->LoadCachedOrBundledManifest(Registry, Source, Error);
+	}
+	else
+	{
+		bLoaded = FGTGameRegistry::LoadFromContent(Registry, Error);
+	}
+
+	if (bLoaded)
+	{
+		UE_LOG(LogGameTemplate, Log, TEXT("[Bootstrap] Loaded games.json (%s): %d games (singleMode=%d)"),
+			*Source, Registry.Games.Num(), Registry.IsSingleGameMode() ? 1 : 0);
 	}
 	else
 	{
@@ -41,21 +54,50 @@ void UGTGameInstance::Init()
 		Analytics->Track(TEXT("app_boot"), Props, TEXT("lifecycle"));
 	}
 
-	if (bDebugHudEnabled && GEngine && GEngine->GameViewport)
+	if (bSmokeTestMode)
 	{
-		ToggleDebugHud();
+		return;
 	}
+}
+
+void UGTGameInstance::OnStart()
+{
+	Super::OnStart();
 
 	if (bSmokeTestMode)
 	{
 		RunSmokeTestCheck();
+		return;
 	}
+
+	EnsureMainHud();
+
+	if (bDebugHudEnabled && GEngine && GEngine->GameViewport && !DebugHudWidget.IsValid())
+	{
+		ToggleDebugHud();
+	}
+}
+
+void UGTGameInstance::EnsureMainHud()
+{
+	if (bSmokeTestMode || MainHudWidget.IsValid() || !GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+
+	MainHudWidget = SNew(SGTMainHudWidget).GameInstance(this);
+	GEngine->GameViewport->AddViewportWidgetContent(MainHudWidget.ToSharedRef(), 10);
 }
 
 void UGTGameInstance::Shutdown()
 {
 	if (GEngine && GEngine->GameViewport)
 	{
+		if (MainHudWidget.IsValid())
+		{
+			GEngine->GameViewport->RemoveViewportWidgetContent(MainHudWidget.ToSharedRef());
+			MainHudWidget.Reset();
+		}
 		if (SystemMenuWidget.IsValid())
 		{
 			GEngine->GameViewport->RemoveViewportWidgetContent(SystemMenuWidget.ToSharedRef());
@@ -118,6 +160,30 @@ void UGTGameInstance::ToggleDebugHud()
 
 	DebugHudWidget = SNew(SGTDebugHudWidget).GameInstance(this);
 	GEngine->GameViewport->AddViewportWidgetContent(DebugHudWidget.ToSharedRef(), 900);
+}
+
+void UGTGameInstance::ShowLoadingOverlay(const FString& StatusText, float Progress)
+{
+	if (!GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+	if (!LoadingOverlayWidget.IsValid())
+	{
+		LoadingOverlayWidget = SNew(SGTLoadingOverlayWidget);
+		GEngine->GameViewport->AddViewportWidgetContent(LoadingOverlayWidget.ToSharedRef(), 1000);
+	}
+	LoadingOverlayWidget->SetStatusText(StatusText);
+	LoadingOverlayWidget->SetProgress(Progress);
+}
+
+void UGTGameInstance::HideLoadingOverlay()
+{
+	if (LoadingOverlayWidget.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(LoadingOverlayWidget.ToSharedRef());
+	}
+	LoadingOverlayWidget.Reset();
 }
 
 void UGTGameInstance::RunSmokeTestCheck()

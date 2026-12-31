@@ -17,12 +17,23 @@ public:
 	void Construct(const FArguments& InArgs);
 
 private:
+	enum class EPage : uint8
+	{
+		Main,
+		Settings,
+		ConfirmReturn
+	};
+
 	FString Loc(const FString& Key) const;
+	FText GetGameSubtitle() const;
+
 	FReply OnResumeClicked();
-	FReply OnToggleLanguageClicked();
-	FReply OnToggleMusicClicked();
-	FReply OnToggleSfxClicked();
+	FReply OnOpenSettingsClicked();
+	void OnCloseSettingsClicked();
 	FReply OnReturnHallClicked();
+	FReply OnConfirmReturnClicked();
+	FReply OnCancelReturnClicked();
 
 	TWeakObjectPtr<UGTGameInstance> GameInstancePtr;
+	EPage CurrentPage = EPage::Main;
 };

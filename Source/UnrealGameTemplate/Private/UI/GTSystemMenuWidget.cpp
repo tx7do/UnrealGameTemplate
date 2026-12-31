@@ -2,12 +2,14 @@
 
 #include "UI/GTSystemMenuWidget.h"
 #include "Common/GTLocalizationSubsystem.h"
-#include "Common/GTPlayerSettingsSubsystem.h"
 #include "Core/GTGameFlowSubsystem.h"
 #include "Core/GTGameInstance.h"
+#include "Styling/CoreStyle.h"
+#include "UI/GTSettingsPanelWidget.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -18,121 +20,131 @@ void SGTSystemMenuWidget::Construct(const FArguments& InArgs)
 	ChildSlot
 	[
 		SNew(SBorder)
+		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Center)
-		.BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.65f))
+		.BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.55f))
 		[
-			SNew(SBox)
-			.WidthOverride(320.0f)
+			SNew(SWidgetSwitcher)
+			.WidgetIndex_Lambda([this]() { return static_cast<int32>(CurrentPage); })
+
+			// Page 0: 主系统菜单
+			+ SWidgetSwitcher::Slot()
 			[
-				SNew(SBorder)
-				.Padding(FMargin(20.0f))
-				.BorderBackgroundColor(FLinearColor(0.08f, 0.09f, 0.12f, 0.96f))
+				SNew(SBox)
+				.WidthOverride(320.0f)
 				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.HAlign(HAlign_Center)
-					.Padding(0.0f, 0.0f, 0.0f, 16.0f)
+					SNew(SBorder)
+					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+					.Padding(FMargin(20.0f))
+					.BorderBackgroundColor(FLinearColor(0.08f, 0.09f, 0.12f, 0.96f))
 					[
-						SNew(STextBlock)
-						.Text_Lambda([this]() { return FText::FromString(Loc(TEXT("ui.menu.title"))); })
-					]
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.Padding(0.0f, 4.0f)
-					[
-						SNew(SButton)
-						.OnClicked(this, &SGTSystemMenuWidget::OnResumeClicked)
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot()
+						.AutoHeight()
 						.HAlign(HAlign_Center)
+						.Padding(0.0f, 0.0f, 0.0f, 4.0f)
 						[
 							SNew(STextBlock)
-							.Text_Lambda([this]() { return FText::FromString(Loc(TEXT("ui.menu.resume"))); })
+							.Text_Lambda([this]() { return FText::FromString(Loc(TEXT("ui.menu.title"))); })
+							.ColorAndOpacity(FLinearColor::White)
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
+						.Padding(0.0f, 0.0f, 0.0f, 14.0f)
+						[
+							SNew(STextBlock)
+							.Text(this, &SGTSystemMenuWidget::GetGameSubtitle)
+							.ColorAndOpacity(FLinearColor(0.65f, 0.8f, 0.95f, 1.0f))
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
+						[
+							SNew(SButton)
+							.OnClicked(this, &SGTSystemMenuWidget::OnResumeClicked)
+							.HAlign(HAlign_Center)
+							[
+								SNew(STextBlock)
+								.Text_Lambda([this]() { return FText::FromString(Loc(TEXT("ui.menu.resume"))); })
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 4.0f)
+						[
+							SNew(SButton)
+							.OnClicked(this, &SGTSystemMenuWidget::OnOpenSettingsClicked)
+							.HAlign(HAlign_Center)
+							[
+								SNew(STextBlock)
+								.Text_Lambda([this]() { return FText::FromString(Loc(TEXT("ui.menu.settings"))); })
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 8.0f, 0.0f, 0.0f)
+						[
+							SNew(SButton)
+							.OnClicked(this, &SGTSystemMenuWidget::OnReturnHallClicked)
+							.HAlign(HAlign_Center)
+							[
+								SNew(STextBlock)
+								.Text_Lambda([this]() { return FText::FromString(Loc(TEXT("ui.menu.return_hall"))); })
+							]
 						]
 					]
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.Padding(0.0f, 4.0f)
+				]
+			]
+
+			// Page 1: 设置面板
+			+ SWidgetSwitcher::Slot()
+			[
+				SNew(SGTSettingsPanelWidget)
+				.GameInstance(GameInstancePtr)
+				.OnClose(FSimpleDelegate::CreateSP(this, &SGTSystemMenuWidget::OnCloseSettingsClicked))
+			]
+
+			// Page 2: 返回大厅二次确认
+			+ SWidgetSwitcher::Slot()
+			[
+				SNew(SBox)
+				.WidthOverride(340.0f)
+				[
+					SNew(SBorder)
+					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+					.Padding(FMargin(20.0f))
+					.BorderBackgroundColor(FLinearColor(0.1f, 0.08f, 0.09f, 0.96f))
 					[
-						SNew(SButton)
-						.OnClicked(this, &SGTSystemMenuWidget::OnToggleMusicClicked)
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot()
+						.AutoHeight()
 						.HAlign(HAlign_Center)
+						.Padding(0.0f, 0.0f, 0.0f, 16.0f)
 						[
 							SNew(STextBlock)
-							.Text_Lambda([this]()
-							{
-								bool bOn = true;
-								if (UGTGameInstance* GI = GameInstancePtr.Get())
-								{
-									if (UGTPlayerSettingsSubsystem* PS = GI->GetSubsystem<UGTPlayerSettingsSubsystem>())
-									{
-										bOn = PS->GetSettings().bMusicEnabled;
-									}
-								}
-								return FText::FromString(FString::Printf(TEXT("%s: %s"),
-									*Loc(TEXT("ui.settings.music")),
-									*Loc(bOn ? TEXT("ui.settings.on") : TEXT("ui.settings.off"))));
-							})
+							.AutoWrapText(true)
+							.Text_Lambda([this]() { return FText::FromString(Loc(TEXT("ui.menu.confirm_return"))); })
+							.ColorAndOpacity(FLinearColor::White)
 						]
-					]
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.Padding(0.0f, 4.0f)
-					[
-						SNew(SButton)
-						.OnClicked(this, &SGTSystemMenuWidget::OnToggleSfxClicked)
-						.HAlign(HAlign_Center)
+						+ SVerticalBox::Slot().AutoHeight()
 						[
-							SNew(STextBlock)
-							.Text_Lambda([this]()
-							{
-								bool bOn = true;
-								if (UGTGameInstance* GI = GameInstancePtr.Get())
-								{
-									if (UGTPlayerSettingsSubsystem* PS = GI->GetSubsystem<UGTPlayerSettingsSubsystem>())
-									{
-										bOn = PS->GetSettings().bSfxEnabled;
-									}
-								}
-								return FText::FromString(FString::Printf(TEXT("%s: %s"),
-									*Loc(TEXT("ui.settings.sfx")),
-									*Loc(bOn ? TEXT("ui.settings.on") : TEXT("ui.settings.off"))));
-							})
-						]
-					]
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.Padding(0.0f, 4.0f)
-					[
-						SNew(SButton)
-						.OnClicked(this, &SGTSystemMenuWidget::OnToggleLanguageClicked)
-						.HAlign(HAlign_Center)
-						[
-							SNew(STextBlock)
-							.Text_Lambda([this]()
-							{
-								FString Lang = TEXT("zh-CN");
-								if (UGTGameInstance* GI = GameInstancePtr.Get())
-								{
-									if (UGTLocalizationSubsystem* L = GI->GetSubsystem<UGTLocalizationSubsystem>())
-									{
-										Lang = L->GetLanguage();
-									}
-								}
-								return FText::FromString(FString::Printf(TEXT("%s: %s"), *Loc(TEXT("ui.settings.language")), *Lang));
-							})
-						]
-					]
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.Padding(0.0f, 8.0f, 0.0f, 0.0f)
-					[
-						SNew(SButton)
-						.OnClicked(this, &SGTSystemMenuWidget::OnReturnHallClicked)
-						.HAlign(HAlign_Center)
-						[
-							SNew(STextBlock)
-							.Text_Lambda([this]() { return FText::FromString(Loc(TEXT("ui.menu.return_hall"))); })
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(0.0f, 0.0f, 6.0f, 0.0f)
+							[
+								SNew(SButton)
+								.OnClicked(this, &SGTSystemMenuWidget::OnConfirmReturnClicked)
+								.HAlign(HAlign_Center)
+								[
+									SNew(STextBlock)
+									.Text_Lambda([this]() { return FText::FromString(Loc(TEXT("ui.common.confirm"))); })
+								]
+							]
+							+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(6.0f, 0.0f, 0.0f, 0.0f)
+							[
+								SNew(SButton)
+								.OnClicked(this, &SGTSystemMenuWidget::OnCancelReturnClicked)
+								.HAlign(HAlign_Center)
+								[
+									SNew(STextBlock)
+									.Text_Lambda([this]() { return FText::FromString(Loc(TEXT("ui.common.cancel"))); })
+								]
+							]
 						]
 					]
 				]
@@ -153,6 +165,23 @@ FString SGTSystemMenuWidget::Loc(const FString& Key) const
 	return Key;
 }
 
+FText SGTSystemMenuWidget::GetGameSubtitle() const
+{
+	if (UGTGameInstance* GI = GameInstancePtr.Get())
+	{
+		if (UGTGameFlowSubsystem* Flow = GI->GetSubsystem<UGTGameFlowSubsystem>())
+		{
+			if (!Flow->GetCurrentGameId().IsEmpty())
+			{
+				return FText::FromString(FString::Printf(TEXT("%s v%s"),
+					*Flow->GetCurrentGameId(),
+					*Flow->GetCurrentGameVersion()));
+			}
+		}
+	}
+	return FText::FromString(TEXT("Lobby"));
+}
+
 FReply SGTSystemMenuWidget::OnResumeClicked()
 {
 	if (UGTGameInstance* GI = GameInstancePtr.Get())
@@ -162,43 +191,24 @@ FReply SGTSystemMenuWidget::OnResumeClicked()
 	return FReply::Handled();
 }
 
-FReply SGTSystemMenuWidget::OnToggleLanguageClicked()
+FReply SGTSystemMenuWidget::OnOpenSettingsClicked()
 {
-	if (UGTGameInstance* GI = GameInstancePtr.Get())
-	{
-		if (UGTLocalizationSubsystem* L = GI->GetSubsystem<UGTLocalizationSubsystem>())
-		{
-			L->ToggleLanguage();
-		}
-	}
+	CurrentPage = EPage::Settings;
 	return FReply::Handled();
 }
 
-FReply SGTSystemMenuWidget::OnToggleMusicClicked()
+void SGTSystemMenuWidget::OnCloseSettingsClicked()
 {
-	if (UGTGameInstance* GI = GameInstancePtr.Get())
-	{
-		if (UGTPlayerSettingsSubsystem* PS = GI->GetSubsystem<UGTPlayerSettingsSubsystem>())
-		{
-			PS->SetMusicEnabled(!PS->GetSettings().bMusicEnabled);
-		}
-	}
-	return FReply::Handled();
-}
-
-FReply SGTSystemMenuWidget::OnToggleSfxClicked()
-{
-	if (UGTGameInstance* GI = GameInstancePtr.Get())
-	{
-		if (UGTPlayerSettingsSubsystem* PS = GI->GetSubsystem<UGTPlayerSettingsSubsystem>())
-		{
-			PS->SetSfxEnabled(!PS->GetSettings().bSfxEnabled);
-		}
-	}
-	return FReply::Handled();
+	CurrentPage = EPage::Main;
 }
 
 FReply SGTSystemMenuWidget::OnReturnHallClicked()
+{
+	CurrentPage = EPage::ConfirmReturn;
+	return FReply::Handled();
+}
+
+FReply SGTSystemMenuWidget::OnConfirmReturnClicked()
 {
 	if (UGTGameInstance* GI = GameInstancePtr.Get())
 	{
@@ -208,5 +218,11 @@ FReply SGTSystemMenuWidget::OnReturnHallClicked()
 		}
 		GI->ToggleSystemMenu();
 	}
+	return FReply::Handled();
+}
+
+FReply SGTSystemMenuWidget::OnCancelReturnClicked()
+{
+	CurrentPage = EPage::Main;
 	return FReply::Handled();
 }

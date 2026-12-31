@@ -9,9 +9,15 @@
 #include "Common/GTCryptoUtils.h"
 #include "Common/GTFormatUtil.h"
 #include "Common/GTLocalizationSubsystem.h"
+#include "Common/GTPlayerSettingsSubsystem.h"
+#include "Common/GTRegistrySignature.h"
 #include "Common/GTVersionUtils.h"
 #include "Core/GTEventBusSubsystem.h"
+#include "Core/GTGamePauseSubsystem.h"
 #include "Core/GTGameRegistry.h"
+#include "Core/GTGameScopeSubsystem.h"
+#include "Core/GTSaveSubsystem.h"
+#include "Core/GTUpdateManagerSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "HAL/FileManager.h"
 #include "Misc/Paths.h"
@@ -155,6 +161,166 @@ bool FGTLocalizationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("English title"), Loc->Get(TEXT("ui.menu.title")), TEXT("System Menu"));
 	TestEqual(TEXT("Fallback to zh-CN"), Loc->Get(TEXT("only.zh")), TEXT("仅中文"));
 	TestEqual(TEXT("Fallback to key"), Loc->Get(TEXT("missing.key")), TEXT("missing.key"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGTSaveSubsystemTest, "GameTemplate.Core.SaveSubsystem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGTSaveSubsystemTest::RunTest(const FString& Parameters)
+{
+	UGameInstance* FakeGI = NewObject<UGameInstance>();
+	UGTSaveSubsystem* Save = NewObject<UGTSaveSubsystem>(FakeGI);
+	const int32 TestSlotA = 97;
+	const int32 TestSlotB = 98;
+	Save->DeleteSlot(TestSlotA);
+	Save->DeleteSlot(TestSlotB);
+
+	// 多槽隔离
+	TestTrue(TEXT("Save slot A"), Save->SaveStringToSlot(TestSlotA, TEXT("prog"), TEXT("{\"s\":10}")));
+	TestTrue(TEXT("Save slot B"), Save->SaveStringToSlot(TestSlotB, TEXT("prog"), TEXT("{\"s\":99}")));
+	FString OutA, OutB;
+	TestTrue(TEXT("Load slot A"), Save->LoadStringFromSlot(TestSlotA, TEXT("prog"), OutA));
+	TestTrue(TEXT("Load slot B"), Save->LoadStringFromSlot(TestSlotB, TEXT("prog"), OutB));
+	TestEqual(TEXT("Slot A value"), OutA, TEXT("{\"s\":10}"));
+	TestEqual(TEXT("Slot B value"), OutB, TEXT("{\"s\":99}"));
+	TestTrue(TEXT("Slot A has data"), Save->SlotHasAny(TestSlotA));
+
+	// AES 加密往返
+	Save->SetEncryptionKey(TEXT("test-save-key"));
+	TestTrue(TEXT("Encrypted save"), Save->SaveStringToSlot(TestSlotA, TEXT("secret"), TEXT("{\"gold\":777}")));
+	FString Decrypted;
+	TestTrue(TEXT("Encrypted load"), Save->LoadStringFromSlot(TestSlotA, TEXT("secret"), Decrypted));
+	TestEqual(TEXT("Encrypted match"), Decrypted, TEXT("{\"gold\":777}"));
+	Save->SetEncryptionKey(TEXT(""));
+
+	// 版本化存档 + 逐级迁移 (v1 -> v2 -> v3)
+	TestTrue(TEXT("Save v1"), Save->SaveVersioned(TEXT("ver"), TEXT("v1"), 1, TestSlotA));
+	FString Migrated;
+	const bool bMigrated = Save->LoadVersioned(TEXT("ver"), 3, Migrated,
+		[](int32 FromVer, FString& InOut)
+		{
+			InOut += FString::Printf(TEXT("->v%d"), FromVer + 1);
+			return true;
+		}, TestSlotA);
+	TestTrue(TEXT("Migrate success"), bMigrated);
+	TestEqual(TEXT("Migrated chain"), Migrated, TEXT("v1->v2->v3"));
+
+	Save->DeleteSlot(TestSlotA);
+	Save->DeleteSlot(TestSlotB);
+	TestFalse(TEXT("Slot A cleared"), Save->SlotHasAny(TestSlotA));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGTGameScopeTest, "GameTemplate.Core.GameScope",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGTGameScopeTest::RunTest(const FString& Parameters)
+{
+	UGameInstance* FakeGI = NewObject<UGameInstance>();
+	UGTGameScopeSubsystem* Scope = NewObject<UGTGameScopeSubsystem>(FakeGI);
+	TArray<int32> Order;
+	Scope->OnDispose([&]() { Order.Add(1); });
+	Scope->OnDispose([&]() { Order.Add(2); });
+	Scope->OnDispose([&]() { Order.Add(3); });
+	Scope->DisposeAll();
+	TestEqual(TEXT("LIFO count"), Order.Num(), 3);
+	if (Order.Num() == 3)
+	{
+		TestEqual(TEXT("First disposed is 3"), Order[0], 3);
+		TestEqual(TEXT("Second disposed is 2"), Order[1], 2);
+		TestEqual(TEXT("Last disposed is 1"), Order[2], 1);
+	}
+	// 幂等
+	Scope->DisposeAll();
+	TestEqual(TEXT("Idempotent"), Order.Num(), 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGTGamePauseTest, "GameTemplate.Core.GamePause",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGTGamePauseTest::RunTest(const FString& Parameters)
+{
+	UGameInstance* FakeGI = NewObject<UGameInstance>();
+	UGTGamePauseSubsystem* Pause = NewObject<UGTGamePauseSubsystem>(FakeGI);
+	TestFalse(TEXT("Initially unpaused"), Pause->IsPaused());
+	Pause->Pause();
+	TestTrue(TEXT("Paused"), Pause->IsPaused());
+	Pause->Pause();
+	TestTrue(TEXT("Idempotent pause"), Pause->IsPaused());
+	Pause->Toggle();
+	TestFalse(TEXT("Toggled off"), Pause->IsPaused());
+	Pause->Toggle();
+	TestTrue(TEXT("Toggled on"), Pause->IsPaused());
+	Pause->Resume();
+	TestFalse(TEXT("Resumed"), Pause->IsPaused());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGTPlayerSettingsTest, "GameTemplate.Common.PlayerSettings",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGTPlayerSettingsTest::RunTest(const FString& Parameters)
+{
+	UGameInstance* FakeGI = NewObject<UGameInstance>();
+	UGTPlayerSettingsSubsystem* PS = NewObject<UGTPlayerSettingsSubsystem>(FakeGI);
+	PS->SetTargetFrameRate(999);
+	TestEqual(TEXT("FPS clamped high"), PS->GetSettings().TargetFrameRate, 240);
+	PS->SetTargetFrameRate(5);
+	TestEqual(TEXT("FPS clamped low"), PS->GetSettings().TargetFrameRate, 30);
+	PS->SetVolumes(-1.0f, 5.0f);
+	TestEqual(TEXT("Music vol clamped"), PS->GetSettings().MusicVolume, 0.0f);
+	TestEqual(TEXT("SFX vol clamped"), PS->GetSettings().SfxVolume, 1.0f);
+	PS->ResetToDefaults();
+	TestEqual(TEXT("Default FPS"), PS->GetSettings().TargetFrameRate, 60);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGTRegistrySignatureTest, "GameTemplate.Common.RegistrySignature",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGTRegistrySignatureTest::RunTest(const FString& Parameters)
+{
+	// RFC 2202 HMAC-SHA1 test vector: key="key", data="The quick brown fox jumps over the lazy dog"
+	const FString Hmac = FGTRegistrySignature::ComputeHmacSha1Hex(
+		TEXT("The quick brown fox jumps over the lazy dog"),
+		TEXT("key"));
+	TestEqual(TEXT("RFC 2202 HMAC-SHA1"), Hmac, TEXT("de7c9b85b8b78aa6bc8a7a36f70a90701c9db4d9"));
+	TestTrue(TEXT("Verify valid"), FGTRegistrySignature::Verify(TEXT("{\"a\":1}"), FGTRegistrySignature::ComputeHmacSha1Hex(TEXT("{\"a\":1}"), TEXT("s")), TEXT("s")));
+	TestFalse(TEXT("Reject tampered"), FGTRegistrySignature::Verify(TEXT("{\"a\":2}"), FGTRegistrySignature::ComputeHmacSha1Hex(TEXT("{\"a\":1}"), TEXT("s")), TEXT("s")));
+	TestTrue(TEXT("Empty secret bypasses"), FGTRegistrySignature::Verify(TEXT("{\"a\":1}"), TEXT(""), TEXT("")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGTUpdateManagerTest, "GameTemplate.Core.UpdateManager",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGTUpdateManagerTest::RunTest(const FString& Parameters)
+{
+	UGameInstance* FakeGI = NewObject<UGameInstance>();
+	UGTUpdateManagerSubsystem* Mgr = NewObject<UGTUpdateManagerSubsystem>(FakeGI);
+	Mgr->ClearHotUpdateCache();
+
+	Mgr->SetEnvironment(TEXT("prod"));
+	TestEqual(TEXT("Env prod"), Mgr->GetEnvironment(), TEXT("prod"));
+	Mgr->SetEnvironment(TEXT("invalid"));
+	TestEqual(TEXT("Invalid env ignored"), Mgr->GetEnvironment(), TEXT("prod"));
+
+	FString Err;
+	const FString GoodJson = TEXT(R"({"schemaVersion":1,"minAppVersion":"1.0.0","games":[{"id":"main","name":"主游戏","version":"2.0.0","entryMap":"/Game/Main","enabled":true}]})");
+	TestTrue(TEXT("Apply good manifest"), Mgr->ApplyManifestJson(GoodJson, TEXT(""), TEXT("1.0.0"), Err));
+
+	const FString TooNewJson = TEXT(R"({"schemaVersion":1,"minAppVersion":"9.0.0","games":[{"id":"main","version":"9.0.0"}]})");
+	TestFalse(TEXT("Reject minAppVersion gate"), Mgr->ApplyManifestJson(TooNewJson, TEXT(""), TEXT("1.0.0"), Err));
+
+	FGTGameRegistry Loaded;
+	FString Source;
+	TestTrue(TEXT("Load cached manifest"), Mgr->LoadCachedOrBundledManifest(Loaded, Source, Err));
+	TestEqual(TEXT("Loaded from cache"), Source, TEXT("cache"));
+	TestEqual(TEXT("Cached version"), Loaded.FindById(TEXT("main"))->Version, TEXT("2.0.0"));
+
+	Mgr->ClearHotUpdateCache();
 	return true;
 }
 

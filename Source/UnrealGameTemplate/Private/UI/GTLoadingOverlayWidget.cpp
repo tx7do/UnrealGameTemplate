@@ -1,6 +1,7 @@
 // Copyright UnrealGameTemplate. All Rights Reserved.
 
 #include "UI/GTLoadingOverlayWidget.h"
+#include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
@@ -11,9 +12,10 @@ void SGTLoadingOverlayWidget::Construct(const FArguments& InArgs)
 	ChildSlot
 	[
 		SNew(SBorder)
+		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Center)
-		.BorderBackgroundColor(FLinearColor(0.02f, 0.02f, 0.04f, 0.85f))
+		.BorderBackgroundColor(FLinearColor(0.02f, 0.02f, 0.04f, 0.88f))
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot()
